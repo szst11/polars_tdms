@@ -1,6 +1,6 @@
 [package]
 name = "polars-tdms-core"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2021"
 description = "Rust core (PyO3) for the polars-tdms IO extension"
 
