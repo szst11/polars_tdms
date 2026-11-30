@@ -308,6 +308,9 @@ def test_differing_lengths_raises():
         with pytest.raises(ValueError, match="differing sample counts"):
             pt.read_tdms(path, group="G")
 
+        # Selecting one channel avoids the unequal-column error.
+        assert pt.read_tdms(path, group="G", columns=["A"]).height == 5
+
 
 def test_string_channel_roundtrip():
     with tempfile.TemporaryDirectory() as temp_dir:

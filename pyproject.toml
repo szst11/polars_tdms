@@ -1,7 +1,7 @@
 [project]
 name = "polars-tdms"
 dynamic = ["version"]
-description = "A polars IO extension for reading TDMS files, backed by tdms-rs (Rust)."
+description = "A polars IO extension for reading TDMS files, backed by fast-tdms (Rust)."
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [

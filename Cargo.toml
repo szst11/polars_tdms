@@ -10,10 +10,10 @@ crate-type = ["cdylib"]
 
 [dependencies]
 pyo3 = { version = "0.29", features = ["extension-module", "abi3-py314"] }
-tdms-rs = { git = "https://github.com/szst11/tdms-rs.git", rev = "0b0352a7a7177ea93f754f300013867b9d90c2d3" }
-#[patch."https://github.com/szst11/tdms-rs.git"]
-# Local fragment-index API; replace this patch with a published revision.
-#tdms-rs = { path = "../tdms-rs" }
+fast-tdms = "2.1.0"
+# Local checkout for development:
+#[patch.crates-io]
+#fast-tdms = { path = "../tdms-rs" }
 
 [profile.release]
 lto = "thin"

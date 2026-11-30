@@ -1,7 +1,7 @@
 # polars-tdms
 
 Read NI TDMS files into [polars](https://pola.rs/) DataFrames and LazyFrames.
-Built on the [tdms-rs](https://crates.io/crates/tdms-rs) Rust crate via a
+Built on the [fast-tdms](https://crates.io/crates/fast-tdms) Rust crate via a
 PyO3 extension, with the Python layer adding a polars-native API.
 
 ## Install
@@ -33,4 +33,4 @@ uv sync --all-extras          # development + benchmark deps
 uv sync                       # library only (requires Rust toolchain)
 ```
 
-Rust ≥ 1.75 required at build time.
+Rust ≥ 1.83 required at build time (PyO3 0.29).

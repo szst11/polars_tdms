@@ -1,4 +1,4 @@
-"""A polars IO extension for reading TDMS files, backed by tdms-rs (Rust).
+"""A polars IO extension for reading TDMS files, backed by fast-tdms (Rust).
 
 The heavy lifting (parsing the TDMS metadata and reading raw samples) happens
 in the compiled ``polars_tdms._core`` extension. This module layers a polars
@@ -12,7 +12,7 @@ friendly API on top:
 
 Memory efficiency
 -----------------
-``tdms-rs`` indexes all segment metadata eagerly but never loads raw data.
+``fast-tdms`` indexes all segment metadata eagerly but never loads raw data.
 ``scan_tdms`` exploits that: constructing the lazy frame is O(metadata) only.
 At execution time only the requested group/channels are read, in row batches
 of at most ``chunk_size`` samples (default 1M). Streaming sinks can consume
@@ -56,7 +56,7 @@ DEFAULT_CHUNK_SIZE = 1_000_000
 # TDMS "zero" time: the LabVIEW epoch used for timestamps.
 _TDMS_EPOCH = _dt.datetime(1904, 1, 1, tzinfo=_dt.UTC)
 
-#: TDMS DataType name (as reported by tdms-rs) -> polars dtype.
+#: TDMS DataType name (as reported by fast-tdms) -> polars dtype.
 DTYPE_TO_POLARS: dict[str, type[pl.DataType] | pl.DataType] = {
     "Void": pl.Null,
     "I8": pl.Int8,
@@ -248,6 +248,18 @@ def _resolve_channels(
     return requests
 
 
+def _validate_equal_lengths(requests: Sequence[_ChannelRequest]) -> set[int]:
+    """Return the positive channel lengths, rejecting unequal columns."""
+    lengths = {r.length for r in requests if r.length > 0}
+    if len(lengths) > 1:
+        details = ", ".join(f"{r.name}={r.length}" for r in requests)
+        raise ValueError(
+            "requested channels have differing sample counts, which polars "
+            f"DataFrames cannot represent as columns of equal length: {details}"
+        )
+    return lengths
+
+
 def _series_from_string_buffers(name: str, offsets: bytes, data: bytes, n: int) -> pl.Series:
     arr = pa.Array.from_buffers(
         pa.large_string(),
@@ -435,13 +447,7 @@ class TdmsSource:
                 requests if with_columns is None
                 else [by_name[name] for name in with_columns]
             )
-            nonempty_lengths = {r.length for r in selected if r.length > 0}
-            if len(nonempty_lengths) > 1:
-                details = ", ".join(f"{r.name}={r.length}" for r in selected)
-                raise ValueError(
-                    "requested channels have differing sample counts, which polars "
-                    f"DataFrames cannot represent as columns of equal length: {details}"
-                )
+            nonempty_lengths = _validate_equal_lengths(selected)
             target_length = next(
                 iter(nonempty_lengths), max(r.length for r in requests)
             )
@@ -486,6 +492,9 @@ class TdmsSource:
         chunk_size: int | None = DEFAULT_CHUNK_SIZE,
     ) -> pl.DataFrame:
         """Eagerly build a :class:`pl.DataFrame` for the requested group/channels."""
+        # Validate before collect(): polars wraps exceptions raised by IO
+        # plugins in ComputeError, but this eager API raises ValueError.
+        _validate_equal_lengths(_resolve_channels(self.metadata, group, columns))
         return self.scan(group=group, columns=columns, chunk_size=chunk_size).collect()
 
     def __enter__(self) -> Self:
@@ -589,13 +598,11 @@ def read_tdms(
     See :func:`open_tdms` for the ``use_index_file`` / ``create_index_if_missing``
     / ``verify_index`` / ``copy_to_temp`` options.
     """
-    return scan_tdms(
+    with TdmsSource(
         path,
-        group=group,
-        columns=columns,
-        chunk_size=chunk_size,
         use_index_file=use_index_file,
         create_index_if_missing=create_index_if_missing,
         verify_index=verify_index,
         copy_to_temp=copy_to_temp,
-    ).collect()
+    ) as source:
+        return source.read(group=group, columns=columns, chunk_size=chunk_size)

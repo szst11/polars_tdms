@@ -1,12 +1,12 @@
 # polars-tdms
 
-Hybrid Rust/Python project: an NI TDMS reader for polars. A PyO3 extension (Rust, `tdms-rs`) does the parsing; `src/polars_tdms/__init__.py` layers a polars-native API on top. No CI, lint, or typecheck config exists.
+Hybrid Rust/Python project: an NI TDMS reader for polars. A PyO3 extension (Rust, `fast-tdms` 2.1.0 from crates.io) does the parsing; `src/polars_tdms/__init__.py` layers a polars-native API on top. The only CI workflow (`.github/workflows/CI.yml`) builds wheels; there is no test/lint/typecheck gate or lint/typecheck config.
 
 ## Build & test
 
 ```bash
-uv sync --all-extras        # build extension + install dev deps (Rust ≥ 1.75 required)
-uv run --all-extras python -m pytest -q    # 34 tests (tests/test_tdms.py, tests/test_benchmarks.py)
+uv sync --all-extras        # build extension + install dev deps (Rust ≥ 1.83 required by PyO3 0.29)
+uv run --all-extras python -m pytest -q    # 90 tests (tests/test_tdms.py, tests/test_benchmarks.py, tests/test_scatter_gather.py, tests/test_streaming.py)
 ```
 
 - Use `python -m pytest`, not the bare `pytest` binary — the direct spawn fails under `uv run` in this repo.
@@ -30,10 +30,10 @@ uv run --all-extras python benchmarks/bench_tdms_index.py --n-files=100 --sample
 ## Architecture & constraints worth knowing
 
 - Rust core (`src/lib.rs`, crate `polars-tdms-core`) exposes `TdmsHandle`; channel reads cross the boundary as raw little-endian bytes via `read_channel_range_buffers(group, channel, start, end)` (end-exclusive, Boolean as a packed LSB bitmap) → pyarrow `Array.from_buffers` → `pl.Series`, with no intermediate NumPy array. `read_channel_strings_buffers` is the String equivalent. pyarrow is a hard dependency (`pyarrow>=15.0`) and there is no fallback path.
-- String/TimeStamp channel *data*: TimeStamp is metadata-only — tdms-rs 2.x can't decode it, gated by `_READABLE_DTYPES` in `__init__.py`. Reading one from Rust raises `NotImplementedError`; reading only these → `ValueError: no readable channel data`. String channels are read via `read_channel_strings_buffers` → `(i64-LE offsets, UTF-8 bytes)` consumed by pyarrow `Array.from_buffers` → `pl.Series` (zero-copy beyond the PyBytes copy in `_core`). The tdms-rs upstream API behind it is `read_string_buffers(range, &mut Vec<u64>, &mut Vec<u8>)` (cumulative 64-bit offsets + one contiguous UTF-8 block, Arrow string layout).
+- String/TimeStamp channel *data*: TimeStamp is metadata-only — fast-tdms 2.x can't decode it, gated by `_READABLE_DTYPES` in `__init__.py`. Reading one from Rust raises `NotImplementedError`; reading only these → `ValueError: no readable channel data`. String channels are read via `read_channel_strings_buffers` → `(i64-LE offsets, UTF-8 bytes)` consumed by pyarrow `Array.from_buffers` → `pl.Series` (zero-copy beyond the PyBytes copy in `_core`). The fast-tdms upstream API behind it is `read_string_buffers(range, &mut Vec<u64>, &mut Vec<u8>)` (cumulative 64-bit offsets + one contiguous UTF-8 block, Arrow string layout).
 - TimeStamp *properties* arrive from Rust as `(seconds, fraction)` tuples (fraction in 2^64ths); `_convert_property` turns them into datetimes (TDMS epoch 1904-01-01). Keep that conversion on the Python side.
-- Lazy reads use `placeholder.lazy().map_batches(...)` with `projection_pushdown=True`, `predicate_pushdown=False`, `slice_pushdown=False`, `streamable=False`, `validate_output_schema=False`. Projection pushdown is behavior-tested (`test_projection_pushdown_only_loads_selected` uses a spy handle) — preserve it.
-- `validate_output_schema` requires polars ≥ 1.33 at runtime. `pyproject.toml` depends on unpinned `polars` (the `polars-lts-cpu` line is commented out), so the resolver does not enforce this.
+- Lazy reads use `polars.io.plugins.register_io_source(_read_batches, schema=..., validate_schema=True)`; the callback receives `with_columns`, `predicate`, `n_rows`, and `batch_size` and reads only projected channels. Projection pushdown is behavior-tested (`test_projection_pushdown_only_loads_selected` uses a spy handle) — preserve it.
+- `register_io_source` is an unstable polars IO-plugin API used with `validate_schema=True`. `pyproject.toml` depends on unpinned `polars` (the `polars-lts-cpu` line is commented out), so the resolver does not enforce a minimum version; the current suite is verified with polars 1.44.2.
 - `group=None` merges all groups and prefixes columns as `GroupName/Name`; a single group keeps unprefixed names. Multi-group frames must pass the prefix to `columns`.
-- Channels of differing sample counts raise `ValueError` (polars columns must be equal length); `chunk_size=None` reads a whole channel in one allocation, chunked reads concat with `rechunk=False` and must equal the whole read.
-- Python is locked to 3.13 (`.python-version`, `requires-python = ">=3.13"`).
+- Channels of differing sample counts raise `ValueError` from eager reads (`read_tdms`, `TdmsSource.read`), validated before `collect()` so polars does not wrap it in `ComputeError`; a lazy scan raises the wrapped error, and selecting a subset of equal-length channels works. `chunk_size=None` reads a whole channel in one allocation, chunked reads concat with `rechunk=False` and must equal the whole read.
+- Python is locked to 3.14 (`.python-version`, `requires-python = ">=3.14"`, abi3 wheels target CPython 3.14+).

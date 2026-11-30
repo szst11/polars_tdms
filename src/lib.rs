@@ -3,8 +3,8 @@ use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict, PyList};
 use pyo3::IntoPyObject;
 use std::ops::Range;
-use tdms_rs::api::reader::TdmsChannel;
-use tdms_rs::{DataType, OpenOptions, PropertyValue, TdmsError, TdmsFile};
+use fast_tdms::api::reader::TdmsChannel;
+use fast_tdms::{DataType, OpenOptions, PropertyValue, TdmsError, TdmsFile};
 
 mod scatter;
 
@@ -403,7 +403,7 @@ impl TdmsHandle {
             .collect())
     }
 
-    /// Benchmark reference retaining the former per-channel tdms-rs reader.
+    /// Benchmark reference retaining the former per-channel fast-tdms reader.
     fn _read_channel_range_buffers_scalar(
         &self,
         py: Python<'_>,
