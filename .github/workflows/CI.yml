@@ -215,3 +215,9 @@ jobs:
         run: gh release upload "${GITHUB_REF_NAME}" wheels-*/* --clobber
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Collect distributions
+        run: mkdir -p dist && cp wheels-*/* dist/
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist
