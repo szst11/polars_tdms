@@ -6,16 +6,26 @@ PyO3 extension, with the Python layer adding a polars-native API.
 
 ## Install
 
-### From GitHub (prebuilt wheels, no Rust toolchain)
+### From PyPI (recommended)
 
-On tagged releases, wheels are built for all platforms and attached to [GitHub Releases](https://github.com/szst11/polars_tdms/releases). These wheels use the CPython 3.14 stable ABI (abi3) and work on Python 3.14+.
+```bash
+uv add polars-tdms
+# or
+pip install polars-tdms
+```
 
-1. Find the release tag you want (e.g., `v0.1.0`).
-2. Select the wheel that matches your platform and architecture (e.g., `polars_tdms-0.1.0-cp314-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl`).
+Wheels are published for all supported platforms on every tagged release. They use the CPython 3.14 stable ABI (abi3) and require Python 3.14+.
+
+### From GitHub Releases (prebuilt wheels, no Rust toolchain)
+
+If you prefer not to use PyPI, tagged releases also attach wheels to [GitHub Releases](https://github.com/szst11/polars_tdms/releases).
+
+1. Find the release tag you want (e.g., `v0.1.4`).
+2. Select the wheel that matches your platform and architecture (e.g., `polars_tdms-0.1.4-cp314-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl`).
 3. Install it directly with uv:
 
 ```bash
-uv add "polars-tdms @ https://github.com/szst11/polars_tdms/releases/download/v0.1.0/polars_tdms-0.1.0-cp314-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+uv add "polars-tdms @ https://github.com/szst11/polars_tdms/releases/download/v0.1.4/polars_tdms-0.1.4-cp314-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
 ```
 
 Typical wheel suffixes:

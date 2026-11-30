@@ -202,6 +202,13 @@ jobs:
       attestations: write
     steps:
       - uses: actions/checkout@v6
+      - name: Verify tag matches crate version
+        run: |
+          version=$(grep -m1 '^version = "' Cargo.toml | cut -d '"' -f2)
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match Cargo.toml version v${version}"
+            exit 1
+          fi
       - uses: actions/download-artifact@v7
       - name: Generate artifact attestation
         uses: actions/attest@v4

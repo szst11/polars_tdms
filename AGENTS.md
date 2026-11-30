@@ -1,6 +1,6 @@
 # polars-tdms
 
-Hybrid Rust/Python project: an NI TDMS reader for polars. A PyO3 extension (Rust, `fast-tdms` 2.1.0 from crates.io) does the parsing; `src/polars_tdms/__init__.py` layers a polars-native API on top. The only CI workflow (`.github/workflows/CI.yml`) builds wheels; there is no test/lint/typecheck gate or lint/typecheck config.
+Hybrid Rust/Python project: an NI TDMS reader for polars. A PyO3 extension (Rust, `fast-tdms` 2.1.0 from crates.io) does the parsing; `src/polars_tdms/__init__.py` layers a polars-native API on top. The only CI workflow (`.github/workflows/CI.yml`) builds wheels and, on tags, publishes them to GitHub Releases and PyPI; there is no test/lint/typecheck gate or lint/typecheck config.
 
 ## Build & test
 
